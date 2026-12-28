@@ -121,6 +121,9 @@ typedef struct cui_app_desc {
     /* Open fullscreen, as cui_app_fullscreen does. width and height, or placement, are what
      * cui_app_restore goes back to. Default: a window. */
     bool fullscreen;
+    /* Cap on the frame rate, on every render path. 0 (default) = the display's
+     * refresh rate. */
+    double max_fps;
 } cui_app_desc;
 
 CUI_API cui_app *cui_app_create(const cui_app_desc *desc);

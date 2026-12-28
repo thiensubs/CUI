@@ -429,7 +429,13 @@ bool cui__plat_init(cui_app *app) {
         if (!placed) [w center];
         CUIView *v = [[CUIView alloc] initWithFrame:frame];
         v.app = app;
-        v.wantsBestResolutionOpenGLSurface = YES;
+        /* CUI_SCALE=<s> renders at s times the point size. When the requested scale
+         * is below the display's, the GL drawable must use point size too and be
+         * upscaled by the window server; otherwise the frame lands in the
+         * bottom-left corner of a drawable the display sized in pixels. */
+        const char *scale_env = getenv("CUI_SCALE");
+        float want_scale = scale_env ? (float)atof(scale_env) : 0.0f;
+        v.wantsBestResolutionOpenGLSurface = !(want_scale > 0.25f && want_scale < w.backingScaleFactor);
         w.contentView = v;
         [v registerForDraggedTypes:@[ NSPasteboardTypeFileURL ]];
         [w makeFirstResponder:v];
@@ -514,7 +520,12 @@ void cui__plat_present(cui_app *app, const void *bgra, int w, int h, int stride)
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
         p.view.layer.contents = (__bridge id)img;
-        p.view.layer.contentsScale = p.window.backingScaleFactor;
+        /* The framebuffer is fb pixels wide for a view of view_w points wide; the
+         * layer's contents scale must match that ratio, not the window's backing
+         * scale, or a frame rendered at a different scale (e.g. CUI_SCALE=1 on a
+         * 2x display) is drawn at the wrong size. */
+        CGFloat view_w = p.view.bounds.size.width;
+        if (view_w > 0) p.view.layer.contentsScale = (CGFloat)w / view_w;
         [CATransaction commit];
         if (img) CGImageRelease(img);
         if (ctx) CGContextRelease(ctx);
